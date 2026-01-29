@@ -1,7 +1,6 @@
 import asyncio
 import logging
 import os
-import sys
 from typing import Optional, Dict, List
 from dataclasses import dataclass
 
@@ -18,50 +17,8 @@ from aiogram.fsm.state import State, StatesGroup
 from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.client.default import DefaultBotProperties
 
-# ========== НАСТРОЙКА ДЛЯ CLOUD RUN ==========
-# Cloud Run требует HTTP сервер на порту 8080
-import threading
-import time
-from http.server import HTTPServer, BaseHTTPRequestHandler
-
-
-class HealthHandler(BaseHTTPRequestHandler):
-    def do_GET(self):
-        if self.path == '/health':
-            self.send_response(200)
-            self.send_header('Content-type', 'text/plain')
-            self.end_headers()
-            self.wfile.write(b'OK')
-        elif self.path == '/':
-            self.send_response(200)
-            self.send_header('Content-type', 'text/html')
-            self.end_headers()
-            self.wfile.write(b'<html><body><h1>🤖 Telegram Bot is running on Google Cloud Run!</h1></body></html>')
-        else:
-            self.send_response(404)
-            self.end_headers()
-
-
-def run_health_server():
-    """Запускает HTTP сервер для проверки здоровья Cloud Run"""
-    server = HTTPServer(('0.0.0.0', 8080), HealthHandler)
-    print("🌐 Health server started on port 8080")
-    server.serve_forever()
-
-
-# Запускаем HTTP сервер в отдельном потоке
-health_server_thread = threading.Thread(target=run_health_server, daemon=True)
-health_server_thread.start()
-# ========== КОНЕЦ НАСТРОЕК CLOUD RUN ==========
-
 # Настройка логирования
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
-    handlers=[
-        logging.StreamHandler(sys.stdout)
-    ]
-)
+logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 
@@ -623,17 +580,7 @@ async def search_film(message: Message, bot: Bot, state: FSMContext):
 # ========== ОСНОВНАЯ ФУНКЦИЯ ==========
 
 async def main():
-    # ========== КРИТИЧЕСКИЕ ИЗМЕНЕНИЯ ДЛЯ CLOUD RUN ==========
-    # Получаем токен из переменных окружения Cloud Run
-    BOT_TOKEN = os.environ.get("BOT_TOKEN")
-
-    if not BOT_TOKEN:
-        # Если нет в окружении, используем дефолтный (для локального теста)
-        BOT_TOKEN = "8522747886:AAE_Lgn4XxPDq0wJajb6_G8qiY6RNwdJz5c"
-        logger.warning("⚠️  Использую дефолтный токен. Для продакшена установи переменную окружения BOT_TOKEN")
-
-    logger.info(f"✅ Токен получен (первые 10 символов): {BOT_TOKEN[:10]}...")
-    # ========== КОНЕЦ ИЗМЕНЕНИЙ ==========
+    BOT_TOKEN = "8522747886:AAE_Lgn4XxPDq0wJajb6_G8qiY6RNwdJz5c"
 
     bot = Bot(
         token=BOT_TOKEN,
@@ -646,35 +593,16 @@ async def main():
     # Создаем папку для фильмов если её нет
     os.makedirs("films", exist_ok=True)
 
-    print("=" * 60)
-    print("🤖 ТЕЛЕГРАМ БОТ ЗАПУЩЕН НА GOOGLE CLOUD RUN")
-    print("=" * 60)
-    print("🌐 Health check доступен по: http://0.0.0.0:8080/health")
-    print("📡 Бот ожидает сообщений...")
-    print("\n📢 Инструкция:")
-    print("1. Открой Telegram -> найдите своего бота")
-    print("2. Напишите: /start admin (стать админом)")
-    print("3. Потом: /admin (войти в админку)")
-    print("4. Добавляйте фильмы через кнопки")
-    print("=" * 60)
+    print("🤖 Бот запущен!")
+    print("⚠️ Чтобы назначить себя администратором, отправьте боту команду: /start admin")
+    print("✅ После этого используйте /admin для входа в админ-панель")
+    print("🎬 Для добавления фильма: /admin → '➕ Добавить фильм'")
 
-    # Удаляем старые вебхуки если были
-    await bot.delete_webhook(drop_pending_updates=True)
-
-    # Запускаем polling
     await dp.start_polling(bot)
 
 
 if __name__ == "__main__":
     try:
-        # Добавляем асинхронный цикл для Cloud Run
         asyncio.run(main())
     except KeyboardInterrupt:
-        print("\n🛑 Бот остановлен пользователем")
-    except Exception as e:
-        print(f"💥 Критическая ошибка: {e}")
-        import traceback
-
-        traceback.print_exc()
-        # Для Cloud Run важно выйти с кодом ошибки
-        sys.exit(1)
+        print("🛑 Бот остановлен")
